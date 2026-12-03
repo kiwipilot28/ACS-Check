@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Checkride">
+<meta name="theme-color" content="#123c73">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Checkride Grading Card</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a working kneeboard tool, calm and fast to read in a bumpy cockpit.
+   IDEA: an examiner's grading card clipped to a kneeboard, one row per ACS skill element.
+   PICTURE: the card itself; big Sat/Unsat buttons on every row, result stamp on the summary.
+   COLOUR and TYPE: chart-blue band, white card, teal for Sat, red for Unsat; Barlow Condensed like panel placards.
+   LAYOUT: sticky header with live tally, scrolling area chips, collapsible task cards in one column. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0c1118);--ink:light-dark(#111820,#e9eef4);--mute:light-dark(#5b6674,#93a0b0);
+--line:light-dark(#d9dee5,#253141);--card:light-dark(#ffffff,#121a24);--soft:light-dark(#f1f4f7,#18222f);
+--band:light-dark(#123c73,#0f2a50);--bandink:#ffffff;--sat:light-dark(#0b7a5c,#33c49a);--satbg:light-dark(#e3f4ee,#10332a);
+--uns:light-dark(#c4262e,#ff6b6b);--unsbg:light-dark(#fbe7e8,#3a1619);--acc:light-dark(#123c73,#8db8f2)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.cond{font-family:"Barlow Condensed",Barlow,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+header{position:sticky;top:0;z-index:5;background:var(--band);color:var(--bandink)}
+.top{padding-top:max(10px,env(safe-area-inset-top))!important;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:10px max(3vw,14px)}
+.top h1{margin:0;font-size:24px;line-height:1.05;font-weight:700}
+.who{font-size:15px;opacity:.85}
+.tally{margin-left:auto;display:flex;gap:6px;font-family:"Barlow Condensed";font-size:17px;font-weight:600}
+.tally span{padding:4px 10px;border-radius:6px;background:rgba(255,255,255,.12);white-space:nowrap}
+.tally .ts{background:#0b7a5c}.tally .tu{background:#c4262e}
+nav.tabs{display:flex;gap:2px;padding:0 max(3vw,14px)}
+nav.tabs button{background:none;border:0;color:#fff;opacity:.75;padding:10px 16px;min-height:44px;font-family:"Barlow Condensed";font-size:18px;font-weight:600;border-bottom:3px solid transparent}
+nav.tabs button.on{opacity:1;border-color:#fff}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:8px max(3vw,14px);background:var(--soft);border-bottom:1px solid var(--line);position:sticky;top:var(--hh,108px);z-index:4}
+.chips button{flex:none;border:1px solid var(--line);background:var(--card);border-radius:20px;padding:6px 14px;min-height:40px;font-weight:600;font-size:15px;white-space:nowrap}
+.chips .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-left:6px;background:var(--line);vertical-align:middle}
+.chips .dot.s{background:var(--sat)}.chips .dot.u{background:var(--uns)}
+main{max-width:980px;margin:0 auto;padding:14px max(3vw,14px) 80px}
+.view{display:none}.view.on{display:block}
+.area h2{font-size:26px;margin:22px 0 8px;line-height:1.1;scroll-margin-top:170px}
+.area h2 small{color:var(--mute);font-weight:500;font-size:17px;margin-right:6px}
+.task{border:1px solid var(--line);border-radius:10px;background:var(--card);margin-bottom:10px;overflow:hidden}
+.task.S{border-left:6px solid var(--sat)}.task.U{border-left:6px solid var(--uns)}
+.th{display:flex;align-items:center;gap:10px;padding:10px 12px;min-height:56px;width:100%;background:none;border:0;text-align:left}
+.th .code{font-family:"Barlow Condensed";color:var(--mute);font-size:15px;white-space:nowrap}
+.th .nm{font-weight:600;font-size:17px;flex:1}
+.pill{font-family:"Barlow Condensed";font-weight:700;font-size:14px;padding:3px 9px;border-radius:5px;background:var(--soft);color:var(--mute);white-space:nowrap}
+.task.S .pill{background:var(--satbg);color:var(--sat)}.task.U .pill{background:var(--unsbg);color:var(--uns)}
+.chev{transition:transform .15s;color:var(--mute)}.task.open .chev{transform:rotate(90deg)}
+.tb{display:none;border-top:1px solid var(--line)}.task.open .tb{display:block}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;padding:10px 12px;border-bottom:1px solid var(--line);align-items:center}
+.row.s{background:var(--satbg)}.row.u{background:var(--unsbg)}
+.row .tx{font-size:16px}
+.btns{display:flex;gap:6px}
+.btns button{min-width:62px;min-height:52px;border-radius:8px;border:2px solid var(--line);background:var(--card);font-family:"Barlow Condensed";font-weight:700;font-size:18px}
+.btns .y.on{background:var(--sat);border-color:var(--sat);color:#fff}
+.btns .n.on{background:var(--uns);border-color:var(--uns);color:#fff}
+.btns .nb{min-width:52px;font-size:15px;color:var(--mute)}
+.btns .nb.has{color:var(--acc);border-color:var(--acc)}
+.row textarea{grid-column:1/-1;display:none}.row.shownote textarea{display:block}
+textarea,input[type=text],input[type=date],select{width:100%;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:10px 12px;font-size:16px}
+textarea{min-height:64px;resize:vertical}
+.tfoot{padding:10px 12px;display:grid;gap:8px;background:var(--soft)}
+.tfoot .bar{display:flex;gap:8px;flex-wrap:wrap}
+.ghost{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 14px;min-height:44px;font-weight:600}
+.primary{border:0;background:var(--band);color:#fff;border-radius:8px;padding:10px 18px;min-height:48px;font-weight:600;font-size:17px}
+.danger{color:var(--uns)}
+.lbl{font-size:14px;color:var(--mute);font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px}
+.seg{display:flex;border:2px solid var(--band);border-radius:10px;overflow:hidden}
+.seg button{flex:1;border:0;background:var(--card);min-height:52px;font-family:"Barlow Condensed";font-size:20px;font-weight:700}
+.seg button.on{background:var(--band);color:#fff}
+.stamp{border:4px solid currentColor;border-radius:12px;padding:18px 22px;margin:8px 0 18px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px}
+.stamp b{font-family:"Barlow Condensed";font-size:clamp(34px,6vw,52px);line-height:1.05;letter-spacing:.02em}
+.stamp.S{color:var(--sat);background:var(--satbg)}.stamp.U{color:var(--uns);background:var(--unsbg)}.stamp.N{color:var(--mute);background:var(--soft)}
+.stamp p{margin:0;color:var(--ink);font-size:16px}
+.sumh{font-size:22px;margin:22px 0 8px}
+.si{border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:8px;background:var(--card)}
+.si h4{margin:0 0 4px;font-size:17px}.si h4 span{color:var(--mute);font-weight:500;font-family:"Barlow Condensed";margin-right:6px}
+.si ul{margin:4px 0 0;padding-left:20px}.si li{margin:3px 0}
+.si .nt{color:var(--mute);font-style:italic}
+.x{color:var(--uns);font-weight:700}.ok{color:var(--sat);font-weight:700}
+pre{white-space:pre-wrap;background:var(--soft);border-radius:8px;padding:12px;font-size:14px;overflow-x:auto}
+.saved{display:grid;gap:8px}
+.sv{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.sv .m{flex:1 1 220px}.sv .m b{display:block;font-size:17px}.sv .m span{color:var(--mute);font-size:14px}
+.res{font-family:"Barlow Condensed";font-weight:700;padding:3px 9px;border-radius:5px}
+.res.S{background:var(--satbg);color:var(--sat)}.res.U{background:var(--unsbg);color:var(--uns)}.res.N{background:var(--soft);color:var(--mute)}
+.note{font-size:14px;color:var(--mute)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+.toast.on{opacity:1}
+@media(max-width:600px){.row{grid-template-columns:1fr}.btns{justify-content:flex-end}.tally{margin-left:0;width:100%}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header id="hdr">
+  <div class="top">
+    <h1>Checkride Grading Card</h1>
+    <div class="who" id="who">New card</div>
+    <div class="tally" id="tally"></div>
+  </div>
+  <nav class="tabs" id="tabs">
+    <button data-v="card" class="on">Card</button>
+    <button data-v="sum">Summary</button>
+    <button data-v="setup">Setup</button>
+    <button data-v="hist">Saved</button>
+  </nav>
+</header>
+<div class="chips" id="chips"></div>
+<main>
+  <section class="view on" id="v-card"><div id="card"></div>
+    <p class="note">Flight tasks only. Oral-only tasks (Area I, spin awareness, night and high-altitude operations) are left off. Item wording is condensed from the ACS skill elements, so check the ACS for the full text.</p>
+  </section>
+  <section class="view" id="v-sum"></section>
+  <section class="view" id="v-setup">
+    <h2 class="sumh">Flight details</h2>
+    <div class="grid">
+      <label><span class="lbl">Certificate</span>
+        <div class="seg" id="certseg"><button data-c="PPL">Private (PPL)</button><button data-c="CPL">Commercial (CPL)</button></div></label>
+      <label><span class="lbl">Student</span><input type="text" id="f-student" placeholder="Student name"></label>
+      <label><span class="lbl">Date</span><input type="date" id="f-date"></label>
+      <label><span class="lbl">Aircraft</span><input type="text" id="f-ac" placeholder="e.g. N12345, C172S"></label>
+      <label><span class="lbl">Evaluator</span><input type="text" id="f-eval" placeholder="Your name"></label>
+      <label><span class="lbl">Flight type</span><select id="f-kind"><option>Mock checkride</option><option>Stage check</option><option>Progress check</option></select></label>
+    </div>
+    <p style="margin-top:22px;display:flex;gap:10px;flex-wrap:wrap">
+      <button class="primary" id="go">Open the card</button>
+      <button class="ghost danger" id="newcard">Start a new blank card</button>
+    </p>
+    <p class="note">Everything is kept on this iPad and works with no signal. Tap <b>Save to history</b> on the Summary tab to keep a flight.</p>
+  </section>
+  <section class="view" id="v-hist"><h2 class="sumh">Saved flights</h2><p class="note" id="histnote">Loading…</p><div class="saved" id="saved"></div></section>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+{
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+
+function build(cert){
+  const P=cert==='PPL',sp=P?'+10/−5 kt':'±5 kt',alt=P?'±200 ft':'±100 ft',hdg=P?'±15°':'±10°';
+  const T=(l,t,i)=>({l,t,i}),A=(n,t,tasks)=>({n,t,tasks:tasks.filter(Boolean)});
+  const stallRec=P?'Acknowledged impending-stall cues, recovered promptly after full stall':'Recovered at first indication or after full stall, as evaluator specified';
+  const areas=[
+   A('II','Preflight Procedures',[
+    T('A','Preflight Assessment',['Inspected airplane using checklist','Verified airworthiness, fuel and oil','Assessed pilot, aircraft, environment and external pressures; sound go/no-go','Briefed passengers on belts, exits and emergency procedures']),
+    T('B','Flight Deck Management',['Secured all items and equipment in the flight deck','Set up avionics, EFB and checklists for the flight','Used checklists appropriately']),
+    T('C','Engine Starting',['Positioned airplane and cleared the area','Used correct starting procedure and checklist','Checked engine parameters after start']),
+    T('D','Taxiing',['Brake check right after the airplane began moving','Controls positioned for wind; proper taxi speed','Complied with markings, signs, hold lines and ATC','Runway incursion avoidance; maintained situational awareness']),
+    T('F','Before Takeoff Check',['Positioned for runup considering wind, surface and others','Completed checklist; verified engine parameters and configuration','Reviewed takeoff performance and departure briefing','Ensured no conflict with traffic before taxiing onto runway'])]),
+   A('III','Airport Operations',[
+    T('A','Communications, Light Signals and Runway Lighting',['Correct radio procedures and phraseology','Read back and complied with ATC clearances','Knew light-gun signals, lost-comms and lighting procedures']),
+    T('B','Traffic Patterns',['Correct pattern entry and departure','Collision avoidance, wake turbulence and spacing','Pattern altitude ±100 ft','Airspeed ±10 kt','Corrected for wind drift on ground track','Completed before-landing checklist'])]),
+   A('IV','Takeoffs, Landings and Go-Arounds',[
+    T('A','Normal Takeoff and Climb',['Verified runway; clearances and checklist complete','Aligned on centerline; smooth takeoff power; crosswind controls','Rotated at recommended airspeed','Climb at recommended speed or Vy '+sp,'Held Vy '+sp+' to safe maneuvering altitude','Directional control and ground track; climb checklist']),
+    T('B','Normal Approach and Landing',['Assessed wind and landing surface; selected touchdown point','Stabilized approach; proper configuration and trim','Approach speed (POH or ≤1.3 Vso) '+sp+' with gust factor','Crosswind correction and directional control','Touched down within '+(P?400:200)+' ft beyond or on point, no drift, on centerline','After-landing control and checklist']),
+    T('C','Soft-Field Takeoff and Climb',['Controls positioned for soft surface','Rolled onto runway without stopping','Weight off nosewheel early; lifted off at lowest possible airspeed','Stayed in ground effect while accelerating to Vx/Vy','Climb at Vx or Vy '+sp+' to safe maneuvering altitude']),
+    T('D','Soft-Field Approach and Landing',['Approach speed (≤1.3 Vso) '+sp+' with gust factor','Touched down softly at minimum descent rate and groundspeed','Held nosewheel off until elevator effectiveness lost','Crosswind correction and directional control','Kept enough power and back pressure to keep weight off nosewheel while taxiing']),
+    T('E','Short-Field Takeoff and Max Performance Climb',['Used max runway available; positioned for takeoff','Takeoff power with brakes; correct lift-off','Obstacle-clearance speed or Vx '+sp+' until clear or 50 ft AGL','Then accelerated to Vy '+sp+' to safe altitude','Directional control and crosswind correction']),
+    T('F','Short-Field Approach and Landing',['Selected touchdown point; stabilized approach','Approach speed (≤1.3 Vso) '+sp+' with gust factor','Touched down within '+(P?200:100)+' ft beyond or on point, no drift, minimum float','Max braking without skidding; directional control']),
+    P?T('M','Forward Slip to a Landing',['Established slip with longitudinal axis aligned with runway','Controlled airspeed and descent rate in slip','Smooth recovery from slip before touchdown','Touched down within 400 ft beyond or on point, no drift, aligned'])
+     :T('M','Power-Off 180° Accuracy Approach and Landing',['Configuration and airspeed per POH; power closed abeam the point','Best glide or recommended speed; managed energy without adding power','Gear and flaps as appropriate; stabilized final','Touched down within 200 ft beyond or on point, no drift']),
+    T('N','Go-Around/Rejected Landing',['Timely go-around decision','Takeoff power right away; pitch to Vx or Vy '+sp,'Retracted flaps and gear per POH','Held Vy '+sp+' to safe maneuvering altitude','Maneuvered to side for traffic; communications'])]),
+   A('V','Performance and Ground Reference Maneuvers',[
+    T('A','Steep Turns',['Clearing turns; altitude allows recovery','Entry at recommended speed, not above Va','Coordinated 360° at '+(P?45:50)+'° bank ±5°','Entry altitude ±100 ft','Airspeed ±10 kt','Rolled out on entry heading ±10°']),
+    P?T('B','Ground Reference Maneuvers',['Selected suitable reference and emergency landing area','Entry 600–1,000 ft AGL; rectangular course entered 45° to downwind','Wind-drift correction kept proper ground track','Altitude ±100 ft','Airspeed ±10 kt','Divided attention; collision avoidance']):null,
+    !P?T('B','Steep Spiral',['Clearing turns; selected ground reference','At least three 360° gliding turns around the point','Bank not over 60°; constant radius','Airspeed ±10 kt','Rolled out toward point or heading ±10°','Completed no lower than 1,500 ft AGL']):null,
+    !P?T('C','Chandelles',['Clearing turns; entry no lower than 1,500 ft AGL','Entry configuration and airspeed per POH, not above Va','About 30° bank held constant through first 90°','Pitch maxed at 90° point, then bank rolled out smoothly','Rollout at 180° ±10° just above stall speed','Coordinated throughout; no stall']):null,
+    !P?T('D','Lazy Eights',['Clearing turns; entry no lower than 1,500 ft AGL','About 30° bank at steepest point','Altitude ±100 ft at 180° points','Airspeed ±10 kt at 180° points','Heading ±10° at 180° points','Smooth, symmetrical loops; coordinated']):null,
+    !P?T('E','Eights on Pylons',['Selected pylons perpendicular to wind; emergency landing area','Entered at proper pivotal altitude','Held pylon on the reference line with pivotal-altitude corrections','Bank not over 40°','No slips or skids; divided attention']):null]),
+   A('VI','Navigation',[
+    T('A','Pilotage and Dead Reckoning',['Followed planned course by landmarks','Identified landmarks against charted symbols','Position within '+(P?3:2)+' nm of planned route','Checkpoints within '+(P?5:3)+' min of initial or revised ETA','Altitude '+alt,'Heading '+hdg,'Corrected for wind; updated fuel and time']),
+    T('B','Navigation Systems and Radar Services',['Used avionics to determine position','Intercepted and tracked course, radial or bearing','Followed radar vectors and ATC instructions','Recognized and handled nav system malfunctions','Altitude '+alt,'Heading '+hdg]),
+    T('C','Diversion',['Selected a suitable alternate promptly','Turned toward alternate promptly','Estimated heading, groundspeed, ETA and fuel','Altitude '+alt,'Heading '+hdg]),
+    T('D','Lost Procedures',['Held appropriate heading; climbed if needed','Used landmarks, nav systems and ATC to find position','Planned a precautionary landing if warranted'])]),
+   A('VII','Slow Flight and Stalls',[
+    T('A','Maneuvering During Slow Flight',['Clearing turns; no lower than 1,500 ft AGL','Speed where any increase in AOA gives stall warning','Straight, turns, climbs and descents in specified configurations','Altitude '+(P?'±100':'±50')+' ft','Heading ±10°','Airspeed +'+(P?10:5)+'/−0 kt','Specified bank ±'+(P?10:5)+'°']),
+    T('B','Power-Off Stalls',['Clearing turns; no lower than 1,500 ft AGL','Approach/landing configuration; stabilized descent','Heading ±10° straight, or bank ≤20° ±'+(P?10:5)+'° turning',stallRec,'Reduced AOA, leveled wings, added power per POH','Accelerated to Vx or Vy','Returned to specified altitude, heading and airspeed']),
+    T('C','Power-On Stalls',['Clearing turns; no lower than 1,500 ft AGL','Takeoff/departure configuration; power at least 65%','Heading ±10° straight, or bank ≤20° ±10° turning',stallRec,'Reduced AOA, leveled wings, power per POH','Accelerated to Vx or Vy','Returned to specified altitude, heading and airspeed']),
+    !P?T('D','Accelerated Stalls',['Clearing turns; no lower than 3,000 ft AGL','Coordinated 45° bank; airspeed not above Va','Increased back pressure smoothly to induce stall','Recovered promptly per POH; coordinated','Returned to specified altitude, heading and airspeed']):null]),
+   P?A('VIII','Basic Instrument Maneuvers',[
+    T('A','Straight-and-Level Flight',['Controlled by instruments only','Altitude ±200 ft','Heading ±20°','Airspeed ±10 kt']),
+    T('B','Constant Airspeed Climbs',['Set climb pitch and power by instruments','Heading ±20°; airspeed ±10 kt','Leveled off at assigned altitude ±200 ft']),
+    T('C','Constant Airspeed Descents',['Set descent pitch and power by instruments','Heading ±20°; airspeed ±10 kt','Leveled off at assigned altitude ±200 ft']),
+    T('D','Turns to Headings',['Standard-rate turns','Rolled out within ±10° of assigned heading','Altitude ±200 ft','Airspeed ±10 kt']),
+    T('E','Recovery from Unusual Flight Attitudes',['Recognized nose-high and nose-low attitudes','Correct, coordinated pitch, bank and power sequence','Returned to stabilized level flight']),
+    T('F','Radio, Nav Systems and Radar Services',['Communicated with ATC and followed vectors','Used nav systems to maintain or find course'])]):null,
+   A('IX','Emergency Operations',[
+    T('A','Emergency Descent',['Recognized need; cleared area','Configured and set airspeed per POH','Bank 30°–45° keeping positive load factor','Airspeed +0/−10 kt','Leveled off at specified altitude ±100 ft','Checklists and communications']),
+    T('B','Emergency Approach and Landing (Simulated)',['Best glide ±10 kt established promptly','Selected suitable landing area considering wind','Planned and flew a pattern to the selected area','Attempted cause and restart using checklist','Simulated emergency calls and transponder code; briefed passengers','Configured for landing and would have reached the area']),
+    T('C','Systems and Equipment Malfunctions',['Identified each malfunction promptly','Used the appropriate checklist','Took correct action (at least three scenarios)']),
+    T('D','Emergency Equipment and Survival Gear',['Located and explained ELT, extinguisher and survival gear'])]),
+   A(P?'XII':'XI','Postflight Procedures',[
+    T('A','After Landing, Parking and Securing',['Cleared runway; after-landing checklist','Parked properly considering wind and others','Shutdown and securing checklists','Postflight inspection; recorded discrepancies'])])
+  ].filter(Boolean);
+  areas.forEach(a=>a.tasks.forEach(t=>t.key=(P?'PA':'CA')+'.'+a.n+'.'+t.l));
+  return {cert,title:P?'Private Pilot – Airplane':'Commercial Pilot – Airplane',doc:P?'FAA-S-ACS-6C':'FAA-S-ACS-7B',areas};
+}
+
+const blank=()=>({id:uid(),meta:{cert:'PPL',student:'',date:today(),ac:'',evaluator:'',kind:'Mock checkride'},marks:{},notes:{},tnotes:{},remarks:''});
+let S,ACS,open=new Set(),db=null,col=null,rides=[],online=false;
+const LS={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+S=LS.get('acsck.draft')||blank();
+let saveT;const persist=()=>{clearTimeout(saveT);saveT=setTimeout(()=>LS.set('acsck.draft',S),300)};
+
+function taskStatus(t){let s=0,u=0;t.i.forEach((_,j)=>{const v=S.marks[t.key+'.'+j];if(v==='s')s++;if(v==='u')u++});return u?'U':s?'S':'N'}
+function counts(){let c={S:0,U:0,N:0};ACS.areas.forEach(a=>a.tasks.forEach(t=>c[taskStatus(t)]++));return c}
+function areaStatus(a){const st=a.tasks.map(taskStatus);return st.includes('U')?'u':st.every(x=>x==='S')?'s':''}
+
+function renderCard(){
+  ACS=build(S.meta.cert);
+  $('card').innerHTML=ACS.areas.map(a=>`<div class="area"><h2 id="a-${a.n}"><small>Area ${a.n}</small>${esc(a.t)}</h2>${a.tasks.map(t=>{
+    const st=taskStatus(t);
+    return `<div class="task ${st}${open.has(t.key)?' open':''}" data-t="${t.key}">
+    <button class="th" aria-expanded="${open.has(t.key)}"><span class="code">${t.key}</span><span class="nm">${esc(t.t)}</span><span class="pill">${st==='S'?'SAT':st==='U'?'UNSAT':'—'}</span><span class="chev">›</span></button>
+    <div class="tb">${t.i.map((x,j)=>{const k=t.key+'.'+j,v=S.marks[k]||'',n=S.notes[k]||'';
+      return `<div class="row ${v}${(n||v==='u')?' shownote':''}" data-k="${k}"><div class="tx">${esc(x)}</div>
+      <div class="btns"><button class="y${v==='s'?' on':''}" data-m="s" aria-label="Satisfactory">✓ Yes</button><button class="n${v==='u'?' on':''}" data-m="u" aria-label="Unsatisfactory">✗ No</button><button class="nb${n?' has':''}" aria-label="Note">Note</button></div>
+      <textarea data-n="${k}" placeholder="Deviation, e.g. lost 150 ft in the turn">${esc(n)}</textarea></div>`}).join('')}
+    <div class="tfoot"><div class="bar"><button class="ghost all">✓ Mark rest Yes</button><button class="ghost clr">Clear task</button></div>
+    <textarea data-tn="${t.key}" placeholder="Task notes (optional)">${esc(S.tnotes[t.key]||'')}</textarea></div></div></div>`}).join('')}</div>`).join('');
+  renderChips();renderHead();
+}
+function renderChips(){$('chips').innerHTML=ACS.areas.map(a=>`<button data-a="${a.n}">${a.n} · ${esc(a.t.split(' ')[0])}<span class="dot ${areaStatus(a)}"></span></button>`).join('')}
+function renderHead(){
+  const m=S.meta,c=counts();
+  $('who').textContent=(m.student||'No student')+' · '+(m.cert==='PPL'?'Private':'Commercial')+' · '+m.date;
+  $('tally').innerHTML=`<span class="ts">${c.S} Sat</span><span class="tu">${c.U} Unsat</span><span>${c.N} left</span>`;
+  document.documentElement.style.setProperty('--hh',$('hdr').offsetHeight+'px');
+}
+function refreshTask(el){
+  const t=ACS.areas.flatMap(a=>a.tasks).find(x=>x.key===el.dataset.t),st=taskStatus(t);
+  el.className='task '+st+(open.has(t.key)?' open':'');
+  el.querySelector('.pill').textContent=st==='S'?'SAT':st==='U'?'UNSAT':'—';
+  el.querySelectorAll('.row').forEach(r=>{const v=S.marks[r.dataset.k]||'',n=S.notes[r.dataset.k]||'';
+    r.className='row '+v+((n||v==='u'||r.classList.contains('shownote'))?' shownote':'');
+    r.querySelector('.y').classList.toggle('on',v==='s');r.querySelector('.n').classList.toggle('on',v==='u');r.querySelector('.nb').classList.toggle('has',!!n)});
+  renderChips();renderHead();persist();
+}
+
+$('card').addEventListener('click',e=>{
+  const task=e.target.closest('.task');if(!task)return;const key=task.dataset.t;
+  if(e.target.closest('.th')){open.has(key)?open.delete(key):open.add(key);task.classList.toggle('open');task.querySelector('.th').setAttribute('aria-expanded',open.has(key));return}
+  const b=e.target.closest('button');if(!b)return;const row=b.closest('.row');
+  if(b.dataset.m){const k=row.dataset.k;S.marks[k]=S.marks[k]===b.dataset.m?undefined:b.dataset.m;if(!S.marks[k])delete S.marks[k];
+    if(b.dataset.m==='u'&&S.marks[k]){row.classList.add('shownote');setTimeout(()=>row.querySelector('textarea').focus(),50)}refreshTask(task);return}
+  if(b.classList.contains('nb')){row.classList.toggle('shownote');if(row.classList.contains('shownote'))row.querySelector('textarea').focus();return}
+  if(b.classList.contains('all')){task.querySelectorAll('.row').forEach(r=>{if(!S.marks[r.dataset.k])S.marks[r.dataset.k]='s'});refreshTask(task);return}
+  if(b.classList.contains('clr')){task.querySelectorAll('.row').forEach(r=>delete S.marks[r.dataset.k]);refreshTask(task)}
+});
+$('card').addEventListener('input',e=>{const t=e.target;
+  if(t.dataset.n!==undefined){const v=t.value;v?S.notes[t.dataset.n]=v:delete S.notes[t.dataset.n];t.closest('.row').querySelector('.nb').classList.toggle('has',!!v);persist()}
+  if(t.dataset.tn!==undefined){t.value?S.tnotes[t.dataset.tn]=t.value:delete S.tnotes[t.dataset.tn];persist()}});
+$('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;show('card');$('a-'+b.dataset.a).scrollIntoView({behavior:'smooth',block:'start'})});
+
+function result(st){const c={S:0,U:0,N:0};st.forEach(x=>c[x]++);return c.U?'U':c.S?'S':'N'}
+function summaryData(){
+  const tasks=ACS.areas.flatMap(a=>a.tasks.map(t=>({...t,area:a.t,st:taskStatus(t)})));
+  const c={S:0,U:0,N:0};tasks.forEach(t=>c[t.st]++);
+  return {tasks,c,res:c.U?'U':c.S?'S':'N'};
+}
+function itemLines(t,onlyNoted){return t.i.map((x,j)=>{const k=t.key+'.'+j;return{x,v:S.marks[k],n:S.notes[k]}}).filter(o=>onlyNoted?(o.n||o.v==='u'):true)}
+function plainSummary(){
+  const {tasks,c,res}=summaryData(),m=S.meta,L=[];
+  L.push(`${m.kind.toUpperCase()} SUMMARY — ${ACS.title} (${ACS.doc})`);
+  L.push(`Student: ${m.student||'—'}   Date: ${m.date}   Aircraft: ${m.ac||'—'}   Evaluator: ${m.evaluator||'—'}`);
+  L.push('');
+  L.push('RESULT: '+(res==='U'?`UNSATISFACTORY — ${c.U} task${c.U>1?'s':''} unsatisfactory`:res==='S'?(c.N?`SATISFACTORY on tasks flown (${c.N} not evaluated)`:'SATISFACTORY'):'NOT STARTED'));
+  L.push(`Tasks: ${c.S} sat · ${c.U} unsat · ${c.N} not evaluated`);
+  const sec=(title,list,all)=>{if(!list.length)return;L.push('',title);list.forEach(t=>{L.push(`${t.key}  ${t.t}`);itemLines(t,!all).forEach(o=>{if(all&&!o.v&&!o.n)return;L.push(`   ${o.v==='u'?'✗':o.v==='s'?'✓':'·'} ${o.x}${o.n?' — '+o.n:''}`)});if(S.tnotes[t.key])L.push('   Note: '+S.tnotes[t.key])})};
+  sec('UNSATISFACTORY TASKS',tasks.filter(t=>t.st==='U'),false);
+  const satNoted=tasks.filter(t=>t.st==='S'&&(itemLines(t,true).length||S.tnotes[t.key]));
+  sec('SATISFACTORY — WITH DEBRIEF NOTES',satNoted,false);
+  const satPlain=tasks.filter(t=>t.st==='S'&&!satNoted.includes(t));
+  if(satPlain.length)L.push('','SATISFACTORY: '+satPlain.map(t=>t.key+' '+t.t).join('; '));
+  const ne=tasks.filter(t=>t.st==='N');if(ne.length)L.push('','NOT EVALUATED: '+ne.map(t=>t.key).join(', '));
+  if(S.remarks)L.push('','REMARKS',S.remarks);
+  return L.join('\n');
+}
+function renderSummary(){
+  const {tasks,c,res}=summaryData(),m=S.meta;
+  const head=res==='U'?'UNSATISFACTORY':res==='S'?'SATISFACTORY':'NOT STARTED';
+  const sub=res==='U'?`${c.U} task${c.U>1?'s':''} unsatisfactory`:res==='S'?(c.N?`on tasks flown · ${c.N} not evaluated`:'all tasks complete'):'No items marked yet';
+  const block=(t,onlyNoted)=>`<div class="si"><h4><span>${t.key}</span>${esc(t.t)}</h4><ul>${itemLines(t,onlyNoted).map(o=>`<li><span class="${o.v==='u'?'x':'ok'}">${o.v==='u'?'✗':o.v==='s'?'✓':'·'}</span> ${esc(o.x)}${o.n?` — <span class="nt">${esc(o.n)}</span>`:''}</li>`).join('')}</ul>${S.tnotes[t.key]?`<p class="nt" style="margin:6px 0 0">${esc(S.tnotes[t.key])}</p>`:''}</div>`;
+  const U=tasks.filter(t=>t.st==='U'),SN=tasks.filter(t=>t.st==='S'&&(itemLines(t,true).length||S.tnotes[t.key])),SP=tasks.filter(t=>t.st==='S'&&!SN.includes(t)),N=tasks.filter(t=>t.st==='N');
+  $('v-sum').innerHTML=`<div class="stamp ${res}"><b>${head}</b><p>${esc(sub)}<br>${esc(m.student||'No student')} · ${esc(ACS.title)} · ${esc(m.date)}${m.ac?' · '+esc(m.ac):''}</p></div>
+  <p class="tally" style="margin:0;gap:8px;color:#fff"><span class="ts">${c.S} Sat</span><span class="tu">${c.U} Unsat</span><span style="background:var(--mute)">${c.N} not evaluated</span></p>
+  ${U.length?`<h3 class="sumh">Unsatisfactory tasks</h3>${U.map(t=>block(t,true)).join('')}`:''}
+  ${SN.length?`<h3 class="sumh">Satisfactory, with debrief notes</h3>${SN.map(t=>block(t,true)).join('')}`:''}
+  ${SP.length?`<h3 class="sumh">Satisfactory</h3><p>${SP.map(t=>`<span class="code cond" style="color:var(--mute)">${t.key}</span> ${esc(t.t)}`).join(' · ')}</p>`:''}
+  ${N.length?`<details><summary class="sumh" style="font-size:18px">Not evaluated (${N.length})</summary><p>${N.map(t=>esc(t.key+' '+t.t)).join(' · ')}</p></details>`:''}
+  <h3 class="sumh">Overall remarks</h3><textarea id="remarks" placeholder="Debrief points, what to work on next">${esc(S.remarks)}</textarea>
+  <p style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px"><button class="primary" id="copy">Copy summary</button><button class="ghost" id="savehist">Save to history</button></p>
+  <details><summary class="lbl">Plain-text version</summary><pre id="plain">${esc(plainSummary())}</pre></details>`;
+  $('remarks').addEventListener('input',e=>{S.remarks=e.target.value;$('plain').textContent=plainSummary();persist()});
+  $('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(plainSummary());toast('Summary copied')}catch(e){const d=$('plain').parentElement;d.open=true;const r=document.createRange();r.selectNodeContents($('plain'));const s=getSelection();s.removeAllRanges();s.addRange(r);toast('Text selected — tap Copy')}});
+  $('savehist').addEventListener('click',saveRide);
+}
+
+function toast(t){const el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('on'),2200)}
+function show(v){document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  $('chips').style.display=v==='card'?'':'none';if(v==='sum')renderSummary();if(v==='setup')fillSetup();if(v==='hist')renderSaved();window.scrollTo(0,0)}
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.v)});
+
+function fillSetup(){const m=S.meta;$('f-student').value=m.student;$('f-date').value=m.date;$('f-ac').value=m.ac;$('f-eval').value=m.evaluator;$('f-kind').value=m.kind;
+  document.querySelectorAll('#certseg button').forEach(b=>b.classList.toggle('on',b.dataset.c===m.cert))}
+[['f-student','student'],['f-date','date'],['f-ac','ac'],['f-eval','evaluator'],['f-kind','kind']].forEach(([id,k])=>$(id).addEventListener('input',e=>{S.meta[k]=e.target.value;if(k==='evaluator')LS.set('acsck.eval',e.target.value);renderHead();persist()}));
+$('certseg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;e.preventDefault();S.meta.cert=b.dataset.c;fillSetup();renderCard();persist()});
+$('go').addEventListener('click',()=>show('card'));
+let armed=0;$('newcard').addEventListener('click',e=>{const b=e.currentTarget;
+  if(Date.now()-armed>3000){armed=Date.now();b.textContent='Tap again to clear this card';setTimeout(()=>b.textContent='Start a new blank card',3000);return}
+  const cert=S.meta.cert,ev=S.meta.evaluator;S=blank();S.meta.cert=cert;S.meta.evaluator=ev;open.clear();persist();renderCard();fillSetup();b.textContent='Start a new blank card';armed=0;toast('New blank card')});
+
+/* history: per-person storage in the artifact's database, falling back to this device */
+async function saveRide(){
+  const {c,res}=summaryData();const rec={...JSON.parse(JSON.stringify(S)),savedAt:Date.now(),res,counts:c};
+  if(col){try{await col.doc(S.id).set(rec);toast('Saved to history');return}catch(e){}}
+  const list=(LS.get('acsck.saved')||[]).filter(r=>r.id!==S.id);list.unshift(rec);LS.set('acsck.saved',list);rides=list;toast('Saved on this iPad');
+}
+function renderSaved(){
+  if(!col)rides=LS.get('acsck.saved')||[];
+  $('histnote').textContent=rides.length?'Saved on this iPad.':'No saved flights yet. Finish a card, then tap Save to history on the Summary tab.';
+  $('saved').innerHTML=rides.map(r=>`<div class="sv" data-id="${esc(r.id)}"><div class="m"><b>${esc(r.meta.student||'No student')}</b><span>${esc(r.meta.date)} · ${r.meta.cert==='PPL'?'Private':'Commercial'} · ${esc(r.meta.kind)}${r.meta.ac?' · '+esc(r.meta.ac):''}</span></div>
+   <span class="res ${esc(r.res)}">${r.res==='U'?'UNSAT':r.res==='S'?'SAT':'—'}</span><button class="ghost op">Open</button><button class="ghost danger del">Delete</button></div>`).join('');
+}
+$('saved').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const id=b.closest('.sv').dataset.id,r=rides.find(x=>x.id===id);if(!r)return;
+  if(b.classList.contains('op')){const {savedAt,res,counts,...rest}=r;S=JSON.parse(JSON.stringify(rest));open.clear();persist();renderCard();show('sum');toast('Opened saved card');return}
+  if(b.classList.contains('del')){if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='Tap to confirm';setTimeout(()=>{b.dataset.arm='';b.textContent='Delete'},3000);return}
+    if(col){try{await col.doc(id).delete()}catch(err){toast('Could not delete')}}else{rides=rides.filter(x=>x.id!==id);LS.set('acsck.saved',rides);renderSaved()}}});
+
+if(!S.meta.evaluator)S.meta.evaluator=LS.get('acsck.eval')||'';
+renderCard();
+window.addEventListener('resize',renderHead);
+
+(async()=>{try{
+  return;
+  const [d,u]=await Promise.all([claude.use('db'),claude.use('user')]);if(!d||!u)return;
+  const id=await u.id();if(!id)return;db=d;col=db.collection('data/users/'+id);
+  const timer=setTimeout(()=>{if($('v-hist').classList.contains('on'))$('histnote').textContent='Saved flights can\'t be reached right now.'},10000);
+  col.orderBy('savedAt','desc').limit(300).onSnapshot(s=>{if(!s.metadata.fromCache)clearTimeout(timer);rides=s.docs.map(x=>({...x.data(),id:x.id}));renderSaved()},
+    ()=>{clearTimeout(timer);col=null;renderSaved()});
+}catch(e){col=null}})();
+}
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
